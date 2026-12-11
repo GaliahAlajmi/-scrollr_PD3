@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scrollr</title>
+<meta name="claude:search" content="A live classroom game about endless scrolling, styled like a social media app called Scrollr. Players join on their phones with a name, wait for the trainer to start, then scroll a feed of photos, polls, reels, ads and pop-up notifications that never ends. A PIN-protected presenter view shows a lobby, live player tiles that turn red when someone stops, a running log, and a results podium.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a real-feeling social app on the phone; a game-show stage on the projector
+   IDEA: Scrollr, a feed built to never let you go, and a live scoreboard of who escaped it
+   PICTURE: the feed itself (photos, reels, polls, ads, pop-ups); on the projector, big glowing player tiles
+   COLOUR and TYPE: app = white + ink + hot pink accent; stage = deep violet night, scroll green, stop red, gold crown; Outfit + Inter
+   LAYOUT: phone one column with pinned stop bar; stage = header, tiles grid, live log rail */
+:root{color-scheme:light;--ink:#14122b;--mut:#6f6c8c;--line:#ecebf3;--pink:#ff2e7e;--go:#22c55e;--st:#ef4444;--gold:#fbbf24;--stage:#120d2e;--stage2:#1d1647;--sink:#efeaff;--smut:#a7a1d6}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.ot{font-family:Outfit,Inter,sans-serif;line-height:1.05;margin:0}
+button{font:600 16px Inter,sans-serif;border:0;border-radius:14px;min-height:48px;padding:0 20px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ================= PLAYER: join ================= -->
+<style>
+.pj{min-height:100dvh;display:grid;place-items:center;padding:28px;background:radial-gradient(120% 80% at 50% 0%,#ffe1ee 0%,#fff 60%)}
+.logo{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:26px}
+.logo i{width:44px;height:44px;border-radius:13px;background:conic-gradient(from 200deg,#ff2e7e,#ff9a3c,#7c3aed,#ff2e7e);display:grid;place-items:center}
+.logo i::after{content:"";width:16px;height:16px;border:3px solid #fff;border-radius:50%}
+.logo b{font:800 32px Outfit,sans-serif;letter-spacing:-.5px}
+.pjc{width:min(380px,100%);text-align:center}
+.pjc p{color:var(--mut);margin:0 0 22px}
+.pjc input{width:100%;font:16px Inter,sans-serif;padding:15px 16px;border-radius:14px;border:1px solid #ddd9ea;background:#fafafe;margin-bottom:8px;text-align:center}
+.err{color:var(--st);font-size:13px;min-height:18px;margin-bottom:6px}
+.btn{background:var(--ink);color:#fff;width:100%}
+.fine{font-size:12px;color:var(--mut);margin-top:18px}
+.wait{margin-top:8px}
+.wait .ot{font-size:26px;margin-bottom:8px}
+.dots{display:inline-flex;gap:6px;margin-top:14px}.dots span{width:9px;height:9px;border-radius:50%;background:var(--pink);animation:b 1.2s infinite}.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+@keyframes b{40%{transform:translateY(-7px);opacity:.5}}
+.count{position:fixed;inset:0;display:grid;place-items:center;background:var(--ink);color:#fff;font:800 140px Outfit,sans-serif;z-index:20}
+.count span{animation:pop .9s ease-out}
+@keyframes pop{from{transform:scale(2.2);opacity:0}to{transform:scale(1);opacity:1}}
+</style>
+<section id="pJoin" class="pj">
+  <div class="pjc">
+    <div class="logo"><i></i><b>Scrollr</b></div>
+    <div id="joinBox">
+      <p>Your feed is ready. Type your name to join today's training.</p>
+      <form id="fJoin" novalidate>
+        <input id="iName" maxlength="14" placeholder="Your first name" autocomplete="off">
+        <div id="eName" class="err"></div>
+        <button class="btn" type="submit">Join</button>
+      </form>
+      <div class="fine">Only your first name is shown on the big screen.</div>
+    </div>
+    <div id="waitBox" class="wait hide">
+      <div class="ot">You're in, <span id="wName"></span></div>
+      <p>Look at the big screen. Your feed opens when the trainer starts.</p>
+      <div class="dots"><span></span><span></span><span></span></div>
+    </div>
+  </div>
+</section>
+<div id="countBox" class="count hide"><span id="countN">3</span></div>
+
+<!-- ================= PLAYER: feed ================= -->
+<style>
+.app{max-width:480px;margin:0 auto;padding-bottom:110px}
+.top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+.top b{font:800 24px Outfit,sans-serif;letter-spacing:-.4px}
+.ticons{display:flex;gap:16px;align-items:center}
+.ic{width:24px;height:24px;stroke:var(--ink);fill:none;stroke-width:2}
+.badge{position:relative}.badge::after{content:attr(data-n);position:absolute;top:-6px;right:-8px;background:var(--pink);color:#fff;font:700 10px Inter;border-radius:9px;padding:1px 5px}
+.stories{display:flex;gap:12px;overflow-x:auto;padding:12px 14px;border-bottom:1px solid var(--line);scrollbar-width:none}
+.story{flex:none;text-align:center;font-size:11px;color:var(--mut);width:64px}
+.ring{width:62px;height:62px;border-radius:50%;padding:3px;background:conic-gradient(#ff2e7e,#ff9a3c,#ffd23f,#ff2e7e)}
+.ring div{width:100%;height:100%;border-radius:50%;border:3px solid #fff;display:grid;place-items:center;font:700 18px Outfit;color:#fff}
+.post{border-bottom:1px solid var(--line);padding-bottom:10px}
+.ph{display:flex;align-items:center;gap:10px;padding:10px 14px}
+.av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 13px Outfit;color:#fff}
+.ph .who{flex:1}.ph b{font-size:14px}.ph small{display:block;color:var(--mut);font-size:12px}
+.vf{display:inline-block;width:13px;height:13px;border-radius:50%;background:#3b82f6;margin-left:4px;vertical-align:-1px;position:relative}
+.vf::after{content:"";position:absolute;left:4px;top:2px;width:3px;height:6px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.more{color:var(--mut);font-weight:700;letter-spacing:1px}
+.media{position:relative;aspect-ratio:4/5;background:#ddd;overflow:hidden;user-select:none}
+.media img{width:100%;height:100%;object-fit:cover;display:block}
+.heart{position:absolute;left:50%;top:50%;width:110px;height:110px;margin:-55px;fill:#fff;opacity:0;filter:drop-shadow(0 4px 14px rgba(0,0,0,.35))}
+.heart.go{animation:hb .9s ease-out}
+@keyframes hb{15%{opacity:1;transform:scale(1.2)}30%{transform:scale(.95)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+.acts{display:flex;gap:16px;padding:10px 14px 4px;align-items:center}
+.acts .sp{flex:1}
+.lk.on{fill:var(--pink);stroke:var(--pink)}
+.likes{padding:0 14px;font-weight:600;font-size:14px}
+.cap{padding:2px 14px;font-size:14px}.cap b{margin-right:5px}
+.cmt{padding:2px 14px;color:var(--mut);font-size:13px}
+.reel .bar{position:absolute;left:10px;right:10px;top:10px;height:3px;background:rgba(255,255,255,.35);border-radius:3px;overflow:hidden}
+.reel .bar i{display:block;height:100%;width:0;background:#fff;animation:prog 6s linear infinite}
+@keyframes prog{to{width:100%}}
+.reel .lab{position:absolute;left:12px;bottom:12px;color:#fff;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.6);font-size:14px}
+.reel .mute{position:absolute;right:12px;bottom:12px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.5)}
+.reel img{animation:kb 9s ease-in-out infinite alternate}
+@keyframes kb{to{transform:scale(1.12) translate(-3%,-2%)}}
+.txt{margin:0 14px;border-radius:18px;padding:26px 22px;color:#fff;font:700 24px/1.2 Outfit,sans-serif;min-height:220px;display:flex;align-items:flex-end}
+.poll{margin:2px 14px 8px}
+.poll .q{font-weight:600;margin-bottom:10px;font-size:16px}
+.opt{position:relative;display:block;width:100%;text-align:left;background:#f5f4fa;border-radius:12px;margin-bottom:8px;min-height:46px;padding:0 14px;overflow:hidden;font-weight:500;color:var(--ink)}
+.opt i{position:absolute;inset:0 auto 0 0;width:0;background:#ffd3e4;transition:width .6s}
+.opt span{position:relative}.opt em{position:relative;float:right;font-style:normal;font-weight:700}
+.ad .media{display:grid;place-items:center;background:linear-gradient(160deg,#ffe4ef,#e9e2ff)}
+.bottle{width:90px;height:170px;border-radius:22px 22px 30px 30px;background:linear-gradient(90deg,#ff7fb0,#ff2e7e 60%,#c81862);position:relative;box-shadow:0 18px 30px rgba(200,24,98,.3)}
+.bottle::before{content:"";position:absolute;left:28px;top:-34px;width:34px;height:38px;border-radius:8px 8px 3px 3px;background:#1f1a3a}
+.bottle::after{content:"GLOW";position:absolute;inset:auto 0 50px;text-align:center;color:#fff;font:800 15px Outfit;letter-spacing:2px}
+.adbar{display:flex;justify-content:space-between;align-items:center;margin:8px 14px 4px;padding:12px 14px;background:#f5f4fa;border-radius:12px;font-weight:600}
+.adbar span{color:var(--pink)}
+.sugg{padding:10px 0 12px}
+.sugg h3{font:600 15px Inter;margin:0 14px 10px}
+.srow{display:flex;gap:10px;overflow-x:auto;padding:0 14px;scrollbar-width:none}
+.sc{flex:none;width:140px;border:1px solid var(--line);border-radius:14px;padding:14px;text-align:center}
+.sc .av{width:56px;height:56px;margin:0 auto 8px;font-size:18px}
+.sc b{display:block;font-size:13px}.sc small{color:var(--mut);font-size:11px}
+.sc button{min-height:32px;width:100%;margin-top:8px;font-size:13px;background:#3b82f6;color:#fff;border-radius:9px;padding:0}
+.caught{text-align:center;padding:34px 20px;border-bottom:1px solid var(--line)}
+.caught .ck{width:64px;height:64px;border-radius:50%;margin:0 auto 12px;background:conic-gradient(#ff2e7e,#ff9a3c,#7c3aed,#ff2e7e);display:grid;place-items:center}
+.caught .ck::after{content:"";width:16px;height:28px;border:solid #fff;border-width:0 5px 5px 0;transform:rotate(45deg) translate(-3px,-3px)}
+.caught h3{font:700 20px Outfit;margin:0 0 4px}.caught p{color:var(--mut);margin:0}
+.caught .ol{margin-top:18px;font-weight:600;color:var(--pink)}
+.toast{position:fixed;left:10px;right:10px;top:10px;z-index:30;max-width:460px;margin:0 auto;display:flex;gap:10px;align-items:center;background:rgba(25,22,48,.96);color:#fff;border-radius:18px;padding:12px 14px;transform:translateY(-140%);transition:transform .45s cubic-bezier(.2,1.2,.4,1)}
+.toast.on{transform:none}
+.toast .av{width:38px;height:38px}
+.toast b{display:block;font-size:13px}.toast span{font-size:13px;color:#d6d2f0}
+.stopbar{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(rgba(255,255,255,0),#fff 35%)}
+.stopbar button{display:block;width:min(448px,100%);margin:0 auto;background:var(--st);color:#fff;font-size:17px;min-height:56px;box-shadow:0 10px 24px rgba(239,68,68,.35)}
+</style>
+<section id="pFeed" class="app hide">
+  <div class="top"><b>Scrollr</b>
+    <div class="ticons">
+      <svg class="ic badge" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.4-9.3-9C1.2 8.6 3 5 6.6 5c2 0 3.4 1.1 5.4 3.2C14 6.1 15.4 5 17.4 5 21 5 22.8 8.6 21.3 12 19 16.6 12 21 12 21z"/></svg>
+      <span class="badge" id="dmBadge" data-n="3"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l18-7-7 18-2.5-7.5z"/></svg></span>
+    </div>
+  </div>
+  <div class="stories" id="stories"></div>
+  <div id="feed"></div>
+  <div class="stopbar"><button id="bStop">Put my phone down</button></div>
+</section>
+<div id="toast" class="toast" role="status"><div class="av" id="tAv"></div><div><b id="tB"></b><span id="tS"></span></div></div>
+
+<!-- ================= PLAYER: done ================= -->
+<style>
+.pd{min-height:100dvh;display:grid;place-items:center;padding:28px;text-align:center;background:radial-gradient(120% 80% at 50% 0%,#ffe1ee,#fff 60%)}
+.pd .ot{font-size:clamp(40px,12vw,60px);margin-bottom:6px}
+.pd p{color:var(--mut);max-width:330px;margin:0 auto}
+.st3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:24px auto 18px;max-width:380px}
+.st3 div{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 6px}
+.st3 b{display:block;font:700 26px Outfit;font-variant-numeric:tabular-nums}
+.st3 small{color:var(--mut);font-size:12px}
+.fun{font-weight:600;color:var(--pink);margin-top:6px}
+</style>
+<section id="pDone" class="pd hide">
+  <div>
+    <div class="ot">You logged off</div>
+    <p id="dWhy">Now look at the big screen.</p>
+    <div class="st3"><div><b id="dT">0:00</b><small>scrolling</small></div><div><b id="dN">0</b><small>posts</small></div><div><b id="dM">0 m</b><small>scrolled</small></div></div>
+    <div class="fun" id="dFun"></div>
+  </div>
+</section>
+
+<!-- ================= HOST ================= -->
+<style>
+.stage{min-height:100dvh;background:radial-gradient(90% 70% at 85% -10%,#3b1f7a 0%,var(--stage) 55%) fixed;color:var(--sink);padding:clamp(18px,2.6vw,40px) max(3.5vw,16px)}
+.pin{display:grid;place-items:center;min-height:80dvh;text-align:center}
+.pin h2{font-size:30px;margin-bottom:6px}.pin p{color:var(--smut);margin:0 0 18px}
+.pin input{font:600 28px Outfit;letter-spacing:12px;text-align:center;width:220px;padding:12px;border-radius:14px;border:1px solid #3a3170;background:var(--stage2);color:#fff}
+.pin button{display:block;margin:14px auto 0;background:var(--pink);color:#fff;width:220px}
+.hh{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+.kick{font-size:14px;font-weight:600;color:var(--pink);letter-spacing:.3px}
+.hh h1{font-size:clamp(34px,4.4vw,62px);color:#fff}
+.clock{font:800 clamp(44px,6vw,84px) Outfit;font-variant-numeric:tabular-nums;color:#fff;line-height:1}
+.clock small{display:block;font:500 13px Inter;color:var(--smut);text-align:right}
+.lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:28px;align-items:start}
+@media(max-width:820px){.lobby{grid-template-columns:1fr}}
+.qrBox{background:#fff;color:var(--ink);border-radius:26px;padding:22px;text-align:center}
+.qrBox #qr{display:grid;place-items:center;min-height:240px}
+.qrBox #qr img,.qrBox #qr canvas{width:min(260px,100%)!important;height:auto!important}
+.qrBox b{display:block;font:700 22px Outfit;margin-top:10px}.qrBox small{color:var(--mut);word-break:break-all}
+.chips{display:flex;flex-wrap:wrap;gap:10px;align-content:flex-start;min-height:160px}
+.chip{background:var(--stage2);border:1px solid #3a3170;border-radius:999px;padding:10px 18px;font:600 20px Outfit;color:#fff;animation:pop .5s ease-out}
+.jc{font:700 22px Outfit;margin:0 0 14px;color:#fff}.jc span{color:var(--pink)}
+.hbtn{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.prim{background:var(--pink);color:#fff;font-size:18px;min-height:56px;padding:0 30px}
+.ghost{background:transparent;color:var(--smut);border:1px solid #3a3170;font-size:14px;min-height:44px}
+.live{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px}
+@media(max-width:980px){.live{grid-template-columns:1fr}}
+.sum{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.pill{border-radius:999px;padding:8px 18px;font:700 18px Outfit}
+.pg{background:rgba(34,197,94,.16);color:#4ade80}.pr{background:rgba(239,68,68,.16);color:#f87171}.pt{background:var(--stage2);color:var(--sink);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.tile{position:relative;border-radius:20px;padding:16px 18px;background:var(--stage2);border:2px solid transparent;transition:background .5s,border-color .5s,transform .4s}
+.tile.on{border-color:rgba(74,222,128,.55);box-shadow:0 0 24px rgba(34,197,94,.18)}
+.tile.off{background:rgba(239,68,68,.12);border-color:rgba(248,113,113,.35)}
+.tile.flip{animation:flip .6s}
+@keyframes flip{30%{transform:scale(1.06)}}
+.tile.last{border-color:var(--gold);box-shadow:0 0 34px rgba(251,191,36,.35)}
+.tile .nm{font:700 26px Outfit;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:26px}
+.tile .s{font-weight:600;font-size:14px;display:flex;gap:7px;align-items:center;margin-top:2px}
+.tile.on .s{color:#4ade80}.tile.off .s{color:#f87171}
+.dot{width:9px;height:9px;border-radius:50%;background:currentColor}
+.tile.on .dot{animation:pl 1s infinite}@keyframes pl{50%{opacity:.2}}
+.tile .n{font:800 46px Outfit;color:#fff;font-variant-numeric:tabular-nums;line-height:1;margin-top:8px}
+.tile .n small{font:500 13px Inter;color:var(--smut);margin-left:6px}
+.crown{position:absolute;right:14px;top:14px;width:24px;height:18px;background:var(--gold);clip-path:polygon(0 100%,0 20%,25% 55%,50% 0,75% 55%,100% 20%,100% 100%)}
+.rail{background:var(--stage2);border-radius:22px;padding:18px;max-height:70vh;overflow:auto}
+.rail h3{font:700 18px Outfit;margin:0 0 10px;color:#fff}
+.ev{padding:10px 0;border-top:1px solid #2f2763;font-size:14px;color:var(--sink);animation:pop .4s}
+.ev b{color:#fff}.ev time{float:right;color:var(--smut);font-variant-numeric:tabular-nums}
+.ev.r b{color:#f87171}.ev.g b{color:var(--gold)}
+.banner{margin-bottom:16px;background:linear-gradient(90deg,rgba(251,191,36,.18),transparent);border-left:4px solid var(--gold);padding:12px 16px;border-radius:0;font:700 22px Outfit;color:#fff}
+.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:8px}
+@media(max-width:820px){.res{grid-template-columns:1fr}}
+.rc{background:var(--stage2);border-radius:24px;padding:24px;animation:pop .6s both}
+.rc:nth-child(2){animation-delay:.25s}.rc:nth-child(3){animation-delay:.5s}
+.rc small{color:var(--smut);font-weight:600}
+.rc b{display:block;font:800 clamp(30px,3.6vw,48px) Outfit;color:#fff;margin:8px 0 4px;overflow-wrap:anywhere}
+.rc p{margin:0;color:var(--sink)}
+.rc.g{background:linear-gradient(160deg,#3a2a07,var(--stage2) 70%)}.rc.p{background:linear-gradient(160deg,#4a0f2c,var(--stage2) 70%)}
+.msg{margin-top:26px;font:700 clamp(24px,3vw,38px) Outfit;color:#fff;text-align:center}
+.msg span{color:var(--pink)}
+.note{font-size:13px;color:var(--smut);margin-top:12px}
+</style>
+<section id="host" class="stage hide">
+  <div id="hPin" class="pin">
+    <form id="fPin" novalidate>
+      <h2>Trainer screen</h2><p>Enter the trainer PIN</p>
+      <input id="iPin" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN">
+      <div class="err" id="ePin"></div>
+      <button type="submit">Open</button>
+    </form>
+  </div>
+
+  <div id="hMain" class="hide">
+    <div class="hh">
+      <div><div class="kick">BrightPath Co. · Module 2 · Live game</div><h1 id="hTitle">The Endless Scroll</h1></div>
+      <div class="clock" id="clock">0:00<small id="conn">Connecting…</small></div>
+    </div>
+
+    <div id="hLobby" class="lobby">
+      <div class="qrBox"><div id="qr"></div><b>Scan to join</b><small id="joinUrl"></small></div>
+      <div>
+        <p class="jc"><span id="jN">0</span> joined</p>
+        <div class="chips" id="chips"></div>
+        <div class="hbtn"><button class="prim" id="bStart">Start the feed</button><button class="ghost" id="bBots">Add test players</button></div>
+        <p class="note">Players wait on a "you're in" screen until you press start. A player counts as stopped when they press the red button or stop scrolling for 10 seconds.</p>
+      </div>
+    </div>
+
+    <div id="hLive" class="live hide">
+      <div>
+        <div id="banner" class="banner hide"></div>
+        <div class="sum"><span class="pill pg" id="sOn">0 scrolling</span><span class="pill pr" id="sOff">0 stopped</span><span class="pill pt" id="sTot">0 posts · 0 m</span></div>
+        <div class="grid" id="grid"></div>
+        <div class="hbtn"><button class="prim" id="bEnd">Show results</button><button class="ghost" id="bBots2">Add test players</button></div>
+      </div>
+      <aside class="rail"><h3>Live log</h3><div id="log"></div></aside>
+    </div>
+
+    <div id="hRes" class="hide">
+      <div class="res" id="res"></div>
+      <div class="msg">It is not you. <span>It is designed to keep you scrolling.</span></div>
+      <div class="hbtn" style="justify-content:center"><button class="ghost" id="bAgain">New round</button></div>
+    </div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const IS_HOST = /stage-/.test(location.pathname) || location.hash === "#host";
+const IDLE = 10000;
+const CH = "brightpath-scroll-com251-g75888";
+const CM_PER_PX = 0.0164; /* one CSS pixel on a typical phone */
+const fmt = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+const meters = px => px * CM_PER_PX / 100;
+const mfmt = m => (m < 10 ? m.toFixed(1) : Math.round(m)) + " m";
+const COLORS = ["#ff2e7e", "#7c3aed", "#0ea5e9", "#f97316", "#10b981", "#eab308", "#ec4899", "#6366f1"];
+
+/* ================= network: Claude room in preview, public MQTT when hosted ================= */
+const net = { me: () => {}, state: () => {}, onPeers: null, onState: null, ok: false };
+const peers = new Map();
+function connMsg(t) { if ($("conn")) $("conn").textContent = t; }
+(async () => {
+  let room = null;
+  try { room = window.claude && await window.claude.use("room"); } catch (e) { room = null; }
+  if (room) {
+    net.ok = true;
+    net.me = p => room.presence({ g: p }).catch(() => {});
+    net.state = s => room.emit("state", s).catch(() => {});
+    room.on("state", m => { if (!m.sameTab && m.data) net.onState && net.onState(m.data); });
+    room.onPeers(ch => {
+      peers.clear();
+      for (const p of ch.peers) if (!p.sameTab && p.presence && p.presence.g && typeof p.presence.g.n === "string") peers.set(p.peer, p.presence.g);
+      net.onPeers && net.onPeers();
+    });
+    room.onConnection(c => connMsg(c ? "Live" : "Reconnecting…"));
+    return;
+  }
+  if (!window.mqtt) { connMsg("Offline · test mode"); return; }
+  try {
+    const cl = mqtt.connect("wss://broker.emqx.io:8084/mqtt", { reconnectPeriod: 2000, connectTimeout: 8000 });
+    cl.on("connect", () => { net.ok = true; connMsg("Live"); cl.subscribe(IS_HOST ? CH + "/p/+" : CH + "/state"); });
+    cl.on("offline", () => connMsg("Reconnecting…"));
+    cl.on("message", (t, buf) => {
+      let d; try { d = JSON.parse(buf.toString()); } catch (e) { return; }
+      if (t === CH + "/state") { net.onState && net.onState(d); return; }
+      if (d && typeof d.n === "string") { d.seen = Date.now(); peers.set(t, d); net.onPeers && net.onPeers(); }
+    });
+    net.me = p => { if (cl.connected) cl.publish(CH + "/p/" + p.id, JSON.stringify(p)); };
+    net.state = s => { if (cl.connected) cl.publish(CH + "/state", JSON.stringify(s), { retain: true }); };
+  } catch (e) { connMsg("Offline · test mode"); }
+})();
+
+/* ================= PLAYER ================= */
+const me = { id: Math.random().toString(36).slice(2, 10), n: "", c: 0, s: "wait", t0: 0, ts: 0, d: 0 };
+let made = 0, lastMove = 0, lastY = 0, px = 0, ticker = null, toastT = null, roundId = null;
+
+const STORY = ["sara", "dana", "aum", "haya", "noor", "fatma", "reem", "kw.eats", "maryam"];
+const PHOTOS = [
+  ["coffee", "coffee.run.kw", "Salmiya", "Spanish latte ranking, number 1 will shock you", 2481],
+  ["temple", "sara.travels", "Summer Palace", "Day 3 and I never want to go home", 8912],
+  ["flower", "bloom.daily", "", "Spring in the desert hits different", 1290],
+  ["moto", "garage.q8", "Shuwaikh", "She's finally done. 2 years of work", 15502],
+  ["space", "space.facts", "", "Every dot is a galaxy. Every. Single. One.", 41210],
+];
+const REELS = [["cat", "cat.vids", "Cat video #48 · wait for the end"], ["rocket", "launch.daily", "Countdown in 3… 2… 1…"]];
+const TEXTS = [["Nobody:\nMe at 2 a.m.: just one more video", "#7c3aed", "memes.daily"], ["Exam tomorrow.\nStill here.\nStill scrolling.", "#ff2e7e", "student.life"], ["POV: you opened the app to check one thing 40 minutes ago", "#0ea5e9", "relatable.kw"]];
+const POLLS = [["How long did you plan to scroll today?", ["5 minutes", "Until I fall asleep", "What plan?"]], ["Be honest: do you check your phone first thing in the morning?", ["Every day", "Most days", "Never"]]];
+const SUGG = [["noor.art", "Suggested for you"], ["kw.eats", "Followed by sara"], ["gym.journey", "Popular near you"], ["aum.life", "New to Scrollr"]];
+const NOTIFS = [["dana", "dana liked your photo", "just now"], ["", "Your streak ends in 2 hours", "Don't lose it"], ["sara", "sara mentioned you in a comment", "\"you have to see this\""], ["", "5 new posts from people you follow", "Tap to see"], ["haya", "haya started a live video", "Join now"], ["", "You have 3 unread messages", ""], ["noor", "noor shared a reel with you", ""], ["", "Trending in Kuwait right now", "See what everyone's watching"]];
+
+const icon = (d, cls = "ic") => '<svg class="' + cls + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>';
+const HEART = "M12 21s-7-4.4-9.3-9C1.2 8.6 3 5 6.6 5c2 0 3.4 1.1 5.4 3.2C14 6.1 15.4 5 17.4 5 21 5 22.8 8.6 21.3 12 19 16.6 12 21 12 21z";
+const COMMENT = "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z";
+const SEND = "M3 11l18-7-7 18-2.5-7.5z";
+const SAVE = "M6 3h12v18l-6-4-6 4z";
+function avatar(name, el) { el.style.background = COLORS[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length]; el.textContent = name.replace(/[^a-z]/gi, "").slice(0, 1).toUpperCase(); }
+function header(h, sub) {
+  const w = document.createElement("div"); w.className = "ph";
+  w.innerHTML = '<div class="av"></div><div class="who"><b></b><small></small></div><span class="more">···</span>';
+  avatar(h, w.querySelector(".av")); w.querySelector("b").textContent = h; w.querySelector("small").textContent = sub || "";
+  return w;
+}
+function actions(likes) {
+  const f = document.createDocumentFragment();
+  const a = document.createElement("div"); a.className = "acts";
+  a.innerHTML = icon(HEART, "ic lk") + icon(COMMENT) + icon(SEND) + '<span class="sp"></span>' + icon(SAVE);
+  const l = document.createElement("div"); l.className = "likes"; l.textContent = likes.toLocaleString("en-US") + " likes";
+  a.querySelector(".lk").addEventListener("click", e => { const on = e.currentTarget.classList.toggle("on"); l.textContent = (likes + (on ? 1 : 0)).toLocaleString("en-US") + " likes"; });
+  f.append(a, l); return [f, a, l];
+}
+function mediaImg(src, alt) {
+  const m = document.createElement("div"); m.className = "media";
+  const img = new Image(); img.src = "img/" + src + ".jpg"; img.alt = alt; img.loading = "lazy"; img.draggable = false;
+  m.appendChild(img);
+  m.insertAdjacentHTML("beforeend", '<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="' + HEART + '"/></svg>');
+  return m;
+}
+function photoPost(p, k) {
+  const [src, h, loc, cap, likes] = p;
+  const el = document.createElement("article"); el.className = "post";
+  el.appendChild(header(h, loc));
+  const m = mediaImg(src, cap); el.appendChild(m);
+  const [f, a, l] = actions(likes + k * 37); el.appendChild(f);
+  let last = 0;
+  m.addEventListener("click", () => { const now = Date.now(); if (now - last < 350) { const hb = m.querySelector(".heart"); hb.classList.remove("go"); void hb.offsetWidth; hb.classList.add("go"); const lk = a.querySelector(".lk"); if (!lk.classList.contains("on")) lk.dispatchEvent(new Event("click")); } last = now; });
+  const c = document.createElement("div"); c.className = "cap"; c.innerHTML = "<b></b><span></span>"; c.querySelector("b").textContent = h; c.querySelector("span").textContent = cap; el.appendChild(c);
+  const cm = document.createElement("div"); cm.className = "cmt"; cm.textContent = "View all " + (40 + (k * 13) % 300) + " comments"; el.appendChild(cm);
+  return el;
+}
+function reelPost(r, k) {
+  const [src, h, cap] = r;
+  const el = document.createElement("article"); el.className = "post reel";
+  el.appendChild(header(h, "Reel · autoplay"));
+  const m = mediaImg(src, cap); m.insertAdjacentHTML("beforeend", '<div class="bar"><i></i></div><div class="lab"></div><div class="mute"></div>'); m.querySelector(".lab").textContent = cap;
+  el.appendChild(m); el.appendChild(actions(30000 + k * 911)[0]);
+  return el;
+}
+function textPost(t, k) {
+  const [txt, col, h] = t;
+  const el = document.createElement("article"); el.className = "post";
+  el.appendChild(header(h, ""));
+  const b = document.createElement("div"); b.className = "txt"; b.style.background = col; b.style.whiteSpace = "pre-line"; b.textContent = txt; el.appendChild(b);
+  el.appendChild(actions(5000 + k * 211)[0]);
+  return el;
+}
+function pollPost(p) {
+  const [q, opts] = p;
+  const el = document.createElement("article"); el.className = "post";
+  el.appendChild(header("scrollr.polls", "Poll · ends in 3h"));
+  const w = document.createElement("div"); w.className = "poll";
+  const qq = document.createElement("div"); qq.className = "q"; qq.textContent = q; w.appendChild(qq);
+  const pct = [22, 51, 27];
+  opts.forEach((o, i) => {
+    const b = document.createElement("button"); b.className = "opt"; b.innerHTML = "<i></i><span></span><em></em>"; b.querySelector("span").textContent = o;
+    b.addEventListener("click", () => { w.querySelectorAll(".opt").forEach((x, j) => { x.querySelector("i").style.width = pct[j] + "%"; x.querySelector("em").textContent = pct[j] + "%"; }); });
+    w.appendChild(b);
+  });
+  el.appendChild(w); return el;
+}
+function adPost() {
+  const el = document.createElement("article"); el.className = "post ad";
+  el.appendChild(header("glow.skin", "Sponsored"));
+  const m = document.createElement("div"); m.className = "media"; m.innerHTML = '<div class="bottle"></div>'; el.appendChild(m);
+  const b = document.createElement("div"); b.className = "adbar"; b.innerHTML = "Glow Serum · 40% off today <span>Shop now</span>"; el.appendChild(b);
+  return el;
+}
+function suggPost() {
+  const el = document.createElement("article"); el.className = "post sugg";
+  el.innerHTML = "<h3>Suggested for you</h3><div class='srow'></div>";
+  const r = el.querySelector(".srow");
+  for (const [h, why] of SUGG) {
+    const c = document.createElement("div"); c.className = "sc"; c.innerHTML = '<div class="av"></div><b></b><small></small><button>Follow</button>';
+    avatar(h, c.querySelector(".av")); c.querySelector("b").textContent = h; c.querySelector("small").textContent = why;
+    c.querySelector("button").addEventListener("click", e => { e.currentTarget.textContent = "Following"; e.currentTarget.style.background = "#a3a0b8"; });
+    r.appendChild(c);
+  }
+  return el;
+}
+function caughtUp() {
+  const el = document.createElement("article"); el.className = "caught";
+  el.innerHTML = '<div class="ck"></div><h3>You\'re all caught up</h3><p>You\'ve seen all new posts from the past 3 days.</p><div class="ol">Keep scrolling for suggested posts</div>';
+  return el;
+}
+const io = new IntersectionObserver(es => {
+  for (const e of es) if (!e.isIntersecting && e.boundingClientRect.top < 0 && !e.target.dataset.seen) { e.target.dataset.seen = 1; me.c++; }
+});
+function addPosts(k) {
+  const f = $("feed");
+  for (let i = 0; i < k; i++) {
+    const n = made++; let el;
+    if (n === 24) el = caughtUp();
+    else {
+      const slot = n % 8;
+      if (slot === 0 || slot === 3 || slot === 6) el = photoPost(PHOTOS[(n * 7 + 1) % PHOTOS.length], n);
+      else if (slot === 1 || slot === 5) el = reelPost(REELS[n % REELS.length], n);
+      else if (slot === 2) el = textPost(TEXTS[n % TEXTS.length], n);
+      else if (slot === 4) el = n % 16 === 4 ? adPost() : pollPost(POLLS[n % POLLS.length]);
+      else el = n % 16 === 7 ? suggPost() : adPost();
+    }
+    f.appendChild(el); if (!el.classList.contains("caught")) io.observe(el);
+  }
+}
+function buildStories() {
+  const s = $("stories"); s.textContent = "";
+  for (const h of STORY) {
+    const d = document.createElement("div"); d.className = "story"; d.innerHTML = '<div class="ring"><div></div></div><div class="nm"></div>';
+    avatar(h, d.querySelector(".ring div")); d.querySelector(".nm").textContent = h; s.appendChild(d);
+  }
+}
+function toast() {
+  if (me.s !== "scroll") return;
+  const [h, b, s] = NOTIFS[Math.floor(Math.random() * NOTIFS.length)];
+  const av = $("tAv"); if (h) avatar(h, av); else { av.style.background = "conic-gradient(#ff2e7e,#ff9a3c,#7c3aed,#ff2e7e)"; av.textContent = ""; }
+  $("tB").textContent = b; $("tS").textContent = s;
+  $("toast").classList.add("on"); setTimeout(() => $("toast").classList.remove("on"), 3200);
+  $("dmBadge").dataset.n = String(3 + Math.floor(Math.random() * 6));
+  toastT = setTimeout(toast, 6500 + Math.random() * 5000);
+}
+function moved() {
+  if (me.s !== "scroll") return;
+  const y = scrollY; px += Math.abs(y - lastY); lastY = y; me.d = +meters(px).toFixed(2);
+  lastMove = Date.now();
+  if (document.documentElement.scrollHeight - (y + innerHeight) < 2200) addPosts(8);
+}
+function startFeed(t0) {
+  if (me.s !== "wait") return;
+  me.s = "scroll"; me.t0 = t0 || Date.now(); me.c = 0; px = 0; lastY = 0;
+  const cb = $("countBox"); cb.classList.remove("hide"); let k = 3;
+  const tick = () => {
+    if (k === 0) {
+      cb.classList.add("hide"); $("pJoin").classList.add("hide"); $("pFeed").classList.remove("hide");
+      buildStories(); addPosts(12); scrollTo(0, 0); lastMove = Date.now(); me.t0 = Date.now();
+      addEventListener("scroll", moved, { passive: true });
+      ticker = setInterval(() => { if (Date.now() - lastMove > IDLE) stop("idle"); }, 500);
+      toastT = setTimeout(toast, 3500);
+      return;
+    }
+    const s = document.createElement("span"); s.textContent = k; $("countN").replaceWith(s); s.id = "countN"; k--; setTimeout(tick, 900);
+  };
+  tick();
+}
+function stop(why) {
+  if (me.s !== "scroll") return;
+  me.s = "stop"; me.ts = Math.round((Date.now() - me.t0) / 1000);
+  clearInterval(ticker); clearTimeout(toastT); $("toast").classList.remove("on");
+  net.me({ ...me });
+  $("pFeed").classList.add("hide"); $("pDone").classList.remove("hide");
+  $("dT").textContent = fmt(me.ts); $("dN").textContent = me.c; $("dM").textContent = mfmt(me.d);
+  $("dWhy").textContent = why === "idle" ? "You stopped scrolling for 10 seconds, so we counted you as logged off. Look at the big screen." : "Now look at the big screen.";
+  $("dFun").textContent = me.d >= 2 ? "That's taller than " + Math.max(1, Math.floor(me.d / 1.6)) + (me.d >= 3.2 ? " people" : " person") + " standing on each other." : "";
+  scrollTo(0, 0);
+}
+function hostState(st) {
+  if (IS_HOST || !st) return;
+  if (st.phase === "live" && me.s === "wait" && me.n && st.round !== roundId) { roundId = st.round; startFeed(); }
+  if (st.phase === "end" && me.s === "scroll") stop("end");
+  if (st.phase === "lobby" && me.s !== "wait" && me.n && st.round !== roundId) { location.reload(); }
+}
+if (!IS_HOST) {
+  net.onState = hostState;
+  $("fJoin").addEventListener("submit", e => {
+    e.preventDefault();
+    const n = $("iName").value.trim().replace(/\s+/g, " ");
+    if (!n) { $("eName").textContent = "Type your name first"; return; }
+    me.n = n; $("wName").textContent = n;
+    $("joinBox").classList.add("hide"); $("waitBox").classList.remove("hide");
+    net.me({ ...me });
+    setInterval(() => net.me({ ...me }), 1000);
+    setTimeout(() => { if (!net.ok && me.s === "wait") startFeed(); }, 4000);
+  });
+  $("iName").addEventListener("input", () => { $("eName").textContent = ""; });
+  $("bStop").addEventListener("click", () => stop("button"));
+}
+
+/* ================= HOST ================= */
+if (IS_HOST) {
+  document.body.style.background = "var(--stage)";
+  $("pJoin").classList.add("hide"); $("host").classList.remove("hide");
+  const st = { phase: "lobby", round: Date.now().toString(36), t0: 0 };
+  const bots = new Map(), known = new Map(), log = [];
+  let qrDone = false;
+  const all = () => [...peers.values(), ...bots.values()].filter(g => !g.seen || Date.now() - g.seen < 20000 || g.s === "stop");
+  const send = () => net.state({ ...st });
+  setInterval(send, 2000);
+
+  {
+    $("hPin").classList.add("hide"); $("hMain").classList.remove("hide");
+    const url = location.href.split("#")[0].replace(/stage-[^/]*$/, "");
+    $("joinUrl").textContent = url.replace(/^https?:\/\//, "");
+    if (!qrDone && window.QRCode) { new QRCode($("qr"), { text: url, width: 520, height: 520, correctLevel: QRCode.CorrectLevel.M }); qrDone = true; }
+    send();
+  }
+
+  const addBots = () => {
+    const names = ["Sara", "Dana", "Haya", "Fatma", "Maryam", "Shahad", "Reem", "Aisha", "Hessa", "Lulwa", "Noor", "Ghala"];
+    const now = Date.now();
+    names.forEach((n, i) => bots.set("b" + i, { n, c: 0, s: st.phase === "live" ? "scroll" : "wait", t0: now, ts: 0, d: 0, quit: 6 + Math.random() * 50, bot: 1 }));
+    draw();
+  };
+  $("bBots").addEventListener("click", addBots); $("bBots2").addEventListener("click", addBots);
+
+  $("bStart").addEventListener("click", () => {
+    if (!all().length) { $("bStart").textContent = "Wait for players"; setTimeout(() => $("bStart").textContent = "Start the feed", 1500); return; }
+    st.phase = "live"; st.t0 = Date.now() + 2700; send();
+    for (const b of bots.values()) { b.s = "scroll"; b.t0 = st.t0; }
+    $("hLobby").classList.add("hide"); $("hLive").classList.remove("hide");
+    draw();
+  });
+  $("bEnd").addEventListener("click", () => { st.phase = "end"; send(); showResults(); });
+  $("bAgain").addEventListener("click", () => { st.phase = "lobby"; st.round = Date.now().toString(36); send(); bots.clear(); peers.clear(); known.clear(); log.length = 0; $("log").textContent = ""; $("hRes").classList.add("hide"); $("hLobby").classList.remove("hide"); $("hTitle").textContent = "The Endless Scroll"; draw(); });
+
+  function botTick() {
+    const now = Date.now();
+    for (const b of bots.values()) if (b.s === "scroll" && now >= b.t0) {
+      if (Math.random() < 0.55) { b.c++; b.d = +(b.d + 0.18 + Math.random() * 0.1).toFixed(2); }
+      if ((now - b.t0) / 1000 > b.quit) { b.s = "stop"; b.ts = Math.round((now - b.t0) / 1000); }
+    }
+  }
+  function addLog(cls, name, text, t) {
+    const d = document.createElement("div"); d.className = "ev " + cls;
+    d.innerHTML = "<time></time><b></b> <span></span>";
+    d.querySelector("time").textContent = t; d.querySelector("b").textContent = name; d.querySelector("span").textContent = text;
+    $("log").prepend(d);
+  }
+  let lastAlone = "";
+  function draw() {
+    const list = all();
+    if (st.phase === "lobby") {
+      $("jN").textContent = list.length;
+      const c = $("chips"); c.textContent = "";
+      for (const p of list) { const d = document.createElement("div"); d.className = "chip"; d.textContent = String(p.n).slice(0, 14); c.appendChild(d); }
+      $("clock").firstChild.textContent = "0:00";
+      return;
+    }
+    if (st.phase !== "live") return;
+    const now = Date.now();
+    $("clock").firstChild.textContent = fmt(Math.max(0, (now - st.t0) / 1000));
+    const on = list.filter(g => g.s === "scroll").sort((a, b) => b.c - a.c);
+    const off = list.filter(g => g.s === "stop").sort((a, b) => a.ts - b.ts);
+    const tot = list.reduce((a, g) => a + (+g.c || 0), 0), dist = list.reduce((a, g) => a + (+g.d || 0), 0);
+    $("sOn").textContent = on.length + " still scrolling"; $("sOff").textContent = off.length + " logged off";
+    $("sTot").textContent = tot + " posts · " + mfmt(dist) + " scrolled together";
+    for (const g of list) {
+      const key = g.id || g.n, was = known.get(key);
+      if (was === "scroll" && g.s === "stop") addLog("r", g.n, "put the phone down after " + (g.c || 0) + " posts", fmt(g.ts || 0));
+      known.set(key, g.s);
+    }
+    const ban = $("banner");
+    if (on.length === 1 && list.length > 1) {
+      ban.classList.remove("hide"); ban.textContent = on[0].n + " is the last one scrolling!";
+      if (lastAlone !== on[0].n) { lastAlone = on[0].n; addLog("g", on[0].n, "is the last one scrolling", fmt((now - st.t0) / 1000)); }
+    } else if (on.length === 0 && list.length) { ban.classList.remove("hide"); ban.textContent = "Everyone logged off. Show the results!"; }
+    else ban.classList.add("hide");
+    const g = $("grid"); const old = new Map([...g.children].map(el => [el.dataset.k, el]));
+    g.textContent = "";
+    for (const p of [...on, ...off]) {
+      const k = p.id || p.n, live = p.s === "scroll";
+      const el = old.get(k) || document.createElement("div");
+      const was = el.dataset.s;
+      el.dataset.k = k; el.dataset.s = p.s;
+      el.className = "tile " + (live ? "on" : "off") + (live && on.length === 1 && list.length > 1 ? " last" : "") + (was && was !== p.s ? " flip" : "");
+      if (!el.firstChild) el.innerHTML = '<div class="nm"></div><div class="s"><span class="dot"></span><span class="t"></span></div><div class="n"><span></span><small>posts</small></div>';
+      el.querySelector(".nm").textContent = String(p.n).slice(0, 14);
+      el.querySelector(".t").textContent = live ? "Scrolling · " + mfmt(+p.d || 0) : "Logged off at " + fmt(p.ts || 0);
+      el.querySelector(".n span").textContent = Math.max(0, Math.floor(+p.c || 0));
+      const cr = el.querySelector(".crown"); if (live && on.length === 1 && list.length > 1) { if (!cr) el.insertAdjacentHTML("afterbegin", '<div class="crown"></div>'); } else if (cr) cr.remove();
+      g.appendChild(el);
+    }
+  }
+  function card(cls, label, big, text) {
+    const c = document.createElement("div"); c.className = "rc " + cls;
+    c.innerHTML = "<small></small><b></b><p></p>";
+    c.querySelector("small").textContent = label; c.querySelector("b").textContent = big; c.querySelector("p").textContent = text;
+    return c;
+  }
+  function showResults() {
+    const now = Date.now(), list = all();
+    for (const p of list) if (p.s === "scroll") { p.ts = Math.round((now - st.t0) / 1000); }
+    $("hLive").classList.add("hide"); $("hRes").classList.remove("hide"); $("hTitle").textContent = "Results";
+    const r = $("res"); r.textContent = "";
+    if (!list.length) { r.appendChild(card("", "No players", "0", "Nobody joined this round.")); return; }
+    const first = [...list].sort((a, b) => (a.ts || 0) - (b.ts || 0))[0];
+    const most = [...list].sort((a, b) => (b.c || 0) - (a.c || 0))[0];
+    const dist = list.reduce((a, g) => a + (+g.d || 0), 0), tot = list.reduce((a, g) => a + (+g.c || 0), 0);
+    const towers = dist / 187 * 100;
+    r.appendChild(card("g", "First to log off", first.n, "Stopped at " + fmt(first.ts || 0) + ". The strongest willpower in the room."));
+    r.appendChild(card("p", "The algorithm's favourite", most.n, (most.c || 0) + " posts seen. The feed won this one."));
+    r.appendChild(card("", "Together you scrolled", mfmt(dist), tot + " posts in " + fmt((now - st.t0) / 1000) + ". That is " + (towers < 1 ? towers.toFixed(1) : Math.round(towers)) + "% of the height of Kuwait Towers (187 m)."));
+  }
+  net.onPeers = draw;
+  setInterval(() => { botTick(); draw(); }, 500);
+  draw();
+}
+}
+</script>
+</body>
+</html>
